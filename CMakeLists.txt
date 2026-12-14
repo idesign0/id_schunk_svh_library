@@ -12,6 +12,18 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 
 # System dependencies
 find_package(Threads REQUIRED)
+# The test executables define BOOST_TEST_DYN_LINK, so they need the SHARED Boost.Test
+# library: only that one exports the alternative init API
+#   boost::unit_test::unit_test_main(bool (*)(), int, char**)
+# while the static archive carries the old test_suite*(*)(int, char**) entry point. A
+# Boost that ships both variants (the one vendored for the macOS ROS 2 build does) hands
+# out the archive by default, and the tests then fail to link with
+#   Undefined symbols: boost::unit_test::unit_test_main(bool (*)(), int, char**)
+# so ask for the shared library explicitly.
+set(Boost_USE_STATIC_LIBS OFF)
+# Link the imported target rather than ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}: that variable
+# is a FindBoost-module detail and stays empty when Boost is found in config mode through
+# its own BoostConfig.cmake (Boost >= 1.70).
 find_package(Boost COMPONENTS unit_test_framework REQUIRED)
 
 # --------------------------------------------------------------------------------
@@ -101,7 +113,7 @@ target_include_directories(test_driver_svh PUBLIC
         ${PROJECT_SOURCE_DIR}/include
         )
 target_link_libraries(test_driver_svh
-        ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+        Boost::unit_test_framework
         svh-library
         )
 target_compile_definitions(test_driver_svh PUBLIC
@@ -120,7 +132,7 @@ target_include_directories(test_svh_send_packet PUBLIC
         ${PROJECT_SOURCE_DIR}/include
         )
 target_link_libraries(test_svh_send_packet
-        ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+        Boost::unit_test_framework
         svh-serial
         )
 add_test(NAME test_svh_send_packet COMMAND test_svh_send_packet)
@@ -134,7 +146,7 @@ add_test(NAME test_svh_send_packet COMMAND test_svh_send_packet)
 #        ${PROJECT_SOURCE_DIR}/include
 #        )
 #target_link_libraries(test_svh_receive
-#        ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+#        Boost::unit_test_framework
 #        svh-serial
 #        )
 #add_test(NAME test_svh_receive COMMAND test_svh_receive)
@@ -149,7 +161,7 @@ target_include_directories(test_svh_send_feedback_packet PUBLIC
         ${PROJECT_SOURCE_DIR}/include
         )
 target_link_libraries(test_svh_send_feedback_packet
-        ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+        Boost::unit_test_framework
         svh-serial
         )
 add_test(NAME test_svh_send_feedback_packet COMMAND test_svh_send_feedback_packet)
@@ -163,7 +175,7 @@ target_include_directories(test_svh_controller_init_send PUBLIC
         ${PROJECT_SOURCE_DIR}/include
         )
 target_link_libraries(test_svh_controller_init_send
-        ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+        Boost::unit_test_framework
         svh-library
         )
 add_test(NAME test_svh_controller_init_send COMMAND test_svh_controller_init_send)
@@ -177,7 +189,7 @@ target_include_directories(test_svh_finger_manager PUBLIC
         ${PROJECT_SOURCE_DIR}/include
         )
 target_link_libraries(test_svh_finger_manager
-        ${Boost_UNIT_TEST_FRAMEWORK_LIBRARY}
+        Boost::unit_test_framework
         svh-library
         )
 add_test(NAME test_svh_finger_manager COMMAND test_svh_finger_manager)
