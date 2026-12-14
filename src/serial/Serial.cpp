@@ -53,6 +53,12 @@
 #  include <sys/time.h>
 #endif
 
+#if defined(_SYSTEM_DARWIN_) || defined(__APPLE__)
+// ioctl() and FIONREAD reach this file through <termio.h> on Linux, which Darwin
+// does not have (Serial.h includes <termios.h> there instead).
+#  include <sys/ioctl.h>
+#endif
+
 #include <chrono>
 //#include "mcal_math/OwnMath.h"
 
@@ -138,6 +144,11 @@ bool Serial::open()
 
     // declare new settings
     io_set_new.c_cflag     = m_serial_flags.cFlags();
+#if defined(_SYSTEM_DARWIN_) || defined(__APPLE__)
+    // cFlags() leaves the speed out on Darwin (see SerialFlags.cpp); set it here.
+    cfsetspeed(&io_set_new,
+               static_cast<speed_t>(SerialFlags::cFlags(m_serial_flags.getBaudRate())));
+#endif
     io_set_new.c_oflag     = 0;
     io_set_new.c_iflag     = IGNPAR;
     io_set_new.c_lflag     = 0;
@@ -287,9 +298,14 @@ int Serial::changeBaudrate(SerialFlags::BaudRate speed)
     else
     {
       // clear speed-settings
+#if defined(_SYSTEM_DARWIN_) || defined(__APPLE__)
+      // Darwin has no CBAUD mask: the speed lives in c_ispeed/c_ospeed.
+      cfsetspeed(&io_set, static_cast<speed_t>(SerialFlags::cFlags(speed)));
+#else
       io_set.c_cflag &= ~CBAUD;
       // add new speed-settings
       io_set.c_cflag |= SerialFlags::cFlags(speed);
+#endif
 
       // set new device settings
       if (tcsetattr(m_file_descr, TCSANOW, &io_set) < 0)
@@ -525,8 +541,10 @@ ssize_t Serial::read(void* data, ssize_t size, unsigned long time, bool return_o
 
       FD_ZERO(&fds);
       FD_SET(m_file_descr, &fds);
-      timeval select_timeout = {0,
-                                std::chrono::duration_cast<std::chrono::microseconds>(tz).count()};
+      timeval select_timeout = {
+        0,
+        static_cast<suseconds_t>(
+          std::chrono::duration_cast<std::chrono::microseconds>(tz).count())};
       // Look for received data:
       if ((select_return = select(FD_SETSIZE, &fds, 0, 0, &select_timeout)) > 0)
       {

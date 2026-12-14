@@ -50,7 +50,7 @@ typedef int ssize_t;
 
 #ifdef _SYSTEM_POSIX_
 #  include <unistd.h>
-#  ifdef _SYSTEM_DARWIN_
+#  if defined(_SYSTEM_DARWIN_) || defined(__APPLE__)
 #    include <termios.h>
 #  else
 #    include <termio.h>

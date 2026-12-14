@@ -41,9 +41,13 @@
 // gets re-included last.
 #ifdef _SYSTEM_POSIX_
 #  include <termios.h>
-#  ifdef _SYSTEM_DARWIN_
-#    define B500000 500000
-#    define B921600 921600
+#  if defined(_SYSTEM_DARWIN_) || defined(__APPLE__)
+#    ifndef B500000
+#      define B500000 500000
+#    endif
+#    ifndef B921600
+#      define B921600 921600
+#    endif
 #  endif
 #endif
 
@@ -95,7 +99,14 @@ unsigned long SerialFlags::cFlags() const
     cflags |= PARODD;
   }
 
+#if defined(_SYSTEM_DARWIN_) || defined(__APPLE__)
+  // Darwin keeps the line speed in c_ispeed/c_ospeed, not in c_cflag, and its B<rate>
+  // macros are the plain numeric rates -- OR-ing one into c_cflag would corrupt the
+  // control flags. Serial::open() and Serial::changeBaudrate() set the speed with
+  // cfsetspeed() instead.
+#else
   cflags |= cFlags(m_baud_rate);
+#endif
 
 
   if (m_flow_control == FC_FLOW)
